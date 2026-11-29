@@ -1,6 +1,6 @@
 package com.example.lab4.application.dto;
 
-import com.example.lab4.domain.enums.Role;
+import com.example.lab4.accounts.model.Role;
 import java.time.Instant;
 
 public record LoginResponse(String accessToken, String tokenType, long expiresIn, Instant expiresAt,

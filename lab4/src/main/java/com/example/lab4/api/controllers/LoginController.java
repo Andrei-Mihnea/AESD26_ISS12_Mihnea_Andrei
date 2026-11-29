@@ -1,8 +1,8 @@
 package com.example.lab4.api.controllers;
 
-import com.example.lab4.application.commands.authentication.LoginCommand;
-import com.example.lab4.application.commands.authentication.LogoutCommand;
-import com.example.lab4.application.commands.authentication.RefreshAccessTokenCommand;
+import com.example.lab4.accounts.internal.commands.authentication.LoginCommand;
+import com.example.lab4.accounts.internal.commands.authentication.LogoutCommand;
+import com.example.lab4.accounts.internal.commands.authentication.RefreshAccessTokenCommand;
 import com.example.lab4.application.cqrs.CommandBus;
 import com.example.lab4.application.dto.LoginRequest;
 import com.example.lab4.application.dto.LoginResponse;

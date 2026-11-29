@@ -1,12 +1,12 @@
 package com.example.lab4.api.controllers;
 
-import com.example.lab4.application.commands.vehicles.CreateVehicleCommand;
-import com.example.lab4.application.commands.vehicles.DeleteVehicleCommand;
-import com.example.lab4.application.commands.vehicles.UpdateVehicleCommand;
+import com.example.lab4.routing.internal.commands.vehicles.CreateVehicleCommand;
+import com.example.lab4.routing.internal.commands.vehicles.DeleteVehicleCommand;
+import com.example.lab4.routing.internal.commands.vehicles.UpdateVehicleCommand;
 import com.example.lab4.application.cqrs.CommandBus;
 import com.example.lab4.application.cqrs.QueryBus;
-import com.example.lab4.application.queries.vehicles.GetVehicleByIdQuery;
-import com.example.lab4.application.queries.vehicles.GetVehiclesQuery;
+import com.example.lab4.routing.internal.queries.vehicles.GetVehicleByIdQuery;
+import com.example.lab4.routing.internal.queries.vehicles.GetVehiclesQuery;
 import com.example.lab4.application.dto.VehicleRequest;
 import com.example.lab4.application.dto.VehicleResponse;
 

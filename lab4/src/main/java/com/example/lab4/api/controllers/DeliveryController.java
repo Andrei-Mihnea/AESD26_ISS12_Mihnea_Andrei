@@ -1,12 +1,12 @@
 package com.example.lab4.api.controllers;
 
-import com.example.lab4.application.commands.deliveries.CreateDeliveryCommand;
-import com.example.lab4.application.commands.deliveries.DeleteDeliveryCommand;
-import com.example.lab4.application.commands.deliveries.UpdateDeliveryCommand;
+import com.example.lab4.routing.internal.commands.deliveries.CreateDeliveryCommand;
+import com.example.lab4.routing.internal.commands.deliveries.DeleteDeliveryCommand;
+import com.example.lab4.routing.internal.commands.deliveries.UpdateDeliveryCommand;
 import com.example.lab4.application.cqrs.CommandBus;
 import com.example.lab4.application.cqrs.QueryBus;
-import com.example.lab4.application.queries.deliveries.GetDeliveriesQuery;
-import com.example.lab4.application.queries.deliveries.GetDeliveryByIdQuery;
+import com.example.lab4.routing.internal.queries.deliveries.GetDeliveriesQuery;
+import com.example.lab4.routing.internal.queries.deliveries.GetDeliveryByIdQuery;
 import com.example.lab4.application.dto.DeliveryRequest;
 import com.example.lab4.application.dto.DeliveryResponse;
 

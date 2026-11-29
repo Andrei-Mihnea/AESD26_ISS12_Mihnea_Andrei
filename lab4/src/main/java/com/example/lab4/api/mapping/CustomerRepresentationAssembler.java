@@ -3,7 +3,7 @@ package com.example.lab4.api.mapping;
 import com.example.lab4.api.middleware.ApiVersionInterceptor;
 import com.example.lab4.application.dto.CustomerResponse;
 import com.example.lab4.application.dto.ResourceLink;
-import com.example.lab4.domain.entities.User;
+import com.example.lab4.accounts.model.User;
 import org.springframework.stereotype.Component;
 import org.springframework.web.context.request.RequestAttributes;
 import org.springframework.web.context.request.RequestContextHolder;

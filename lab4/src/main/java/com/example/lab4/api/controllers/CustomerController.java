@@ -1,13 +1,13 @@
 package com.example.lab4.api.controllers;
 
-import com.example.lab4.application.commands.customers.CreateCustomerCommand;
-import com.example.lab4.application.commands.customers.DeleteCustomerCommand;
-import com.example.lab4.application.commands.customers.UpdateCustomerCommand;
+import com.example.lab4.accounts.internal.commands.customers.CreateCustomerCommand;
+import com.example.lab4.accounts.internal.commands.customers.DeleteCustomerCommand;
+import com.example.lab4.accounts.internal.commands.customers.UpdateCustomerCommand;
 import com.example.lab4.application.cqrs.CommandBus;
 import com.example.lab4.application.cqrs.QueryBus;
-import com.example.lab4.application.queries.customers.FindCustomerByIdQuery;
-import com.example.lab4.application.queries.customers.GetCustomersQuery;
-import com.example.lab4.application.queries.deliveries.GetCustomerDeliveriesQuery;
+import com.example.lab4.accounts.internal.queries.customers.FindCustomerByIdQuery;
+import com.example.lab4.accounts.internal.queries.customers.GetCustomersQuery;
+import com.example.lab4.routing.internal.queries.deliveries.GetCustomerDeliveriesQuery;
 import com.example.lab4.api.mapping.CustomerRepresentationAssembler;
 import com.example.lab4.application.exceptions.ResourceNotFoundException;
 
@@ -16,7 +16,7 @@ import com.example.lab4.application.dto.DeliveryResponse;
 import com.example.lab4.application.dto.CustomerRequest;
 import com.example.lab4.application.dto.CustomerResponse;
 
-import com.example.lab4.domain.entities.User;
+import com.example.lab4.accounts.model.User;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;

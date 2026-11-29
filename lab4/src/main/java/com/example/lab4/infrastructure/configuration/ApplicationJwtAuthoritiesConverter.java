@@ -1,6 +1,6 @@
 package com.example.lab4.infrastructure.configuration;
 
-import com.example.lab4.domain.enums.Role;
+import com.example.lab4.accounts.model.Role;
 import org.springframework.core.convert.converter.Converter;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;

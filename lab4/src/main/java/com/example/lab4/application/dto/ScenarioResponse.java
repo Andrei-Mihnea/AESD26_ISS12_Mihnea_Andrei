@@ -1,8 +1,8 @@
 package com.example.lab4.application.dto;
 
-import com.example.lab4.domain.entities.Scenario;
-import com.example.lab4.domain.entities.Vehicle;
-import com.example.lab4.domain.entities.Delivery;
+import com.example.lab4.routing.internal.domain.Scenario;
+import com.example.lab4.routing.internal.domain.Vehicle;
+import com.example.lab4.routing.internal.domain.Delivery;
 import java.util.Set;
 import java.util.stream.Collectors;
 

@@ -6,57 +6,25 @@ The preferred API prefix is `/api/v2`. Explicit `/api/v1` routes and the origina
 
 The default `prod` profile keeps security enabled: list-all endpoints require ADMIN, vehicle/scenario reads by ID are public, customer/delivery reads by ID require a Bearer JWT, and POST/PUT require an ADMIN, CUSTOMER or DRIVER role, and DELETE requires ADMIN. In `dev`, all HTTP authorization, Bearer-token filtering and method security are bypassed. Public `POST /register` creates CUSTOMER accounts. Open Swagger, execute public `POST /login`, and paste the returned accessToken into Authorize → bearerAuth. Demo administrator credentials remain `student` / `lab-password`.
 
-## DDD layers and explicit CQRS
+## VROS modules
 
-The API uses a .NET-style Clean Architecture layout with explicit command/query objects and one matching handler per use case. The previous CommandService/QueryService facades have been removed. Existing resource routes remain; optimization jobs add dedicated submit/status/solution routes, a Flyway job table, and route data in the shared RabbitMQ result contract.
+| Module | Responsibility | Public API used by other modules |
+| --- | --- | --- |
+| Accounts | Users, customer/driver roles, registration and credentials | `accounts :: directory` for customer lookup and `accounts :: model` for the mapped `User` and `Role` |
+| Routing | Depots, vehicles, deliveries and scenarios | `routing :: scenario` exports `ScenarioSnapshots` and `ScenarioCreated` |
+| Optimization | Job submission, status, solutions and worker communication | HTTP optimization endpoints under `optimization.internal.web` |
 
-```text
-lab4/src/main/java/com/example/lab4/
-  api/
-    controllers/    Map HTTP requests to commands/queries
-    middleware/     Exception mapping, ETags and API versioning
-    mapping/        HATEOAS response mapping
-    configuration/  HTTP security, Swagger and MVC wiring
-  application/
-    commands/
-      vehicles/     CreateVehicleCommand + CreateVehicleCommandHandler
-                    UpdateVehicleCommand + UpdateVehicleCommandHandler
-                    DeleteVehicleCommand + DeleteVehicleCommandHandler
-      customers/    Customer command/handler pairs
-      deliveries/   Delivery command/handler pairs
-      scenarios/    Scenario CRUD command/handler pairs
-      authentication/ Login, register, refresh and logout pairs
-      users/        User credential and administrator command/handler pairs
-      drivers/      Driver command/handler pairs
-      depots/       Depot command/handler pairs
-    queries/
-      vehicles/     GetVehicleByIdQuery + GetVehicleByIdQueryHandler
-                    GetVehiclesQuery + GetVehiclesQueryHandler
-      customers/    Customer query/handler pairs, including cached email lookup
-      deliveries/   Delivery query/handler pairs, including Criteria searches
-      scenarios/    Scenario query/handler pairs
-      users/        User query/handler pairs
-      drivers/      Driver query/handler pairs
-      depots/       Depot query/handler pairs
-    cqrs/           Command<R>, Query<R>, handler interfaces and dispatchers
-    dto/            Validated request/response contracts
-    interfaces/     Persistence, messaging and security abstractions
-    exceptions/     Application failures
-  domain/
-    entities/       Business entities and their existing behavior/invariants
-    enums/          Role
-    valueobjects/   DeliverySearchCriteria
-  infrastructure/
-    persistence/    JPA repository implementations, JPQL and Criteria API
-    messaging/      RabbitMQ adapters
-    security/       BCrypt, credentials and JWT implementations
-    configuration/  Adapter wiring
-    bootstrap/      Demo accounts and DataFaker initialization
-```
+Each business module declares its boundary in `package-info.java` and keeps handlers and persistence adapters under `internal`. Spring Modulith discovers the annotated modules. The shared HTTP and CQRS wiring stays outside the three business modules.
 
-## Spring Modulith capability package
+The [generated PlantUML diagram](docs/modulith/components.puml) shows **Optimization → Routing → Accounts**. Optimization calls `ScenarioSnapshots` to read the inputs for a solve request and listens to `ScenarioCreated`. Routing calls Accounts through `CustomerDirectory` when it needs to resolve a customer. Accounts has no outgoing module dependency. Optimization's `allowedDependencies` permits only `routing :: scenario`. The architecture test verifies the real graph and deliberately adds a test-only import of Routing's private repository to confirm it is rejected.
 
-The optimization capability is organized as the top-level `com.example.lab4.optimization` package, with `api`, `application`, `domain`, and `infrastructure` subpackages. The shared scenario repository and CQRS bus remain in the existing application packages. `spring.modulith.detection-strategy=explicitly-annotated` keeps the existing technical-layer packages from being mistaken for business modules; `optimization/package-info.java` declares the module. Run `./mvnw test` to execute `ModularityVerificationTest`, which asserts the module is discovered and calls `ApplicationModules.verify()`.
+Routing publishes `ScenarioCreated` in the scenario creation transaction. Optimization's `@ApplicationModuleListener` logs that the scenario is available for submission after commit. Solving starts when a user submits a job. Flyway V9 creates the PostgreSQL `event_publication` table for the JDBC registry. The registry records delivery to the listener and marks it complete after handling. The standalone Optimization module test verifies this with H2.
+
+Routing's JPA relations still use the Accounts `User` entity, and the modules share one database. A later improvement would store only user IDs in Routing and obtain the customer details it needs through a plain directory DTO. The shared HTTP and bootstrap adapters also know individual handlers' request types. Module facades could reduce that coupling if the adapters grow.
+
+Run `./mvnw test` to verify boundaries and regenerate the diagram and module canvases in `target/spring-modulith-docs`.
+
+## CQRS
 
 A command describes an action; its handler contains the write logic and transaction. A query describes a read; its handler executes in a read-only transaction. The application uses the existing PostgreSQL database for both sides. Commands may load current state before applying domain behavior. Query results are typed through Query<R>, and command results through Command<R>.
 
@@ -71,7 +39,7 @@ CommandBus and QueryBus are small in-process dispatchers. They choose the matchi
 
 CreateVehicleCommandHandler owns creation; UpdateVehicleCommandHandler owns updates; GetVehicleByIdQueryHandler owns reading the response. Controller routes and authorization annotations are unchanged. Customer queries keep the email cache, and customer command handlers evict it on writes. Login/register/refresh/logout are commands because they create or change authentication state; their handlers use application interfaces for credentials, password hashing, token issuance and persistence.
 
-The domain retains JPA mappings so existing associations, Flyway history and Hibernate validation continue to work. Application handlers depend on plain repository and messaging/security interfaces, implemented by infrastructure. Bootstrap and JMH code use the same typed commands/queries instead of old services.
+The domain retains its JPA mappings. Driver deletion relies on the existing PostgreSQL foreign key to clear vehicle assignments. Application handlers depend on plain repository and messaging/security interfaces, implemented by infrastructure. Bootstrap and JMH code use the same typed commands/queries instead of old services.
 
 The worker receives an integration event in its Rabbit listener, wraps it in AcceptOptimizationRequestCommand, and passes it to AcceptOptimizationRequestCommandHandler.handle(...). That handler uses OptimizationJob and AcknowledgmentPublisher. The RabbitMQ wire records and queue names remain in com.example.vros.messaging in both independent projects.
 

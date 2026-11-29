@@ -1,15 +1,15 @@
 package com.example.lab4.application;
 
-import com.example.lab4.application.commands.customers.CreateCustomerCommand;
-import com.example.lab4.application.commands.customers.CreateCustomerCommandHandler;
-import com.example.lab4.application.queries.customers.FindCustomerByEmailQuery;
-import com.example.lab4.application.queries.customers.FindCustomerByEmailQueryHandler;
+import com.example.lab4.accounts.internal.commands.customers.CreateCustomerCommand;
+import com.example.lab4.accounts.internal.commands.customers.CreateCustomerCommandHandler;
+import com.example.lab4.accounts.internal.queries.customers.FindCustomerByEmailQuery;
+import com.example.lab4.accounts.internal.queries.customers.FindCustomerByEmailQueryHandler;
 import com.example.lab4.application.dto.CustomerRequest;
 import com.example.lab4.application.cqrs.CommandBus;
 import com.example.lab4.application.cqrs.QueryBus;
-import com.example.lab4.domain.enums.Role;
-import com.example.lab4.domain.entities.User;
-import com.example.lab4.application.interfaces.UserRepository;
+import com.example.lab4.accounts.model.Role;
+import com.example.lab4.accounts.model.User;
+import com.example.lab4.accounts.internal.ports.UserRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cache.CacheManager;

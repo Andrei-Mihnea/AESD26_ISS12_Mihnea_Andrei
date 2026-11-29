@@ -1,11 +1,11 @@
 package com.example.lab4.benchmark;
 
 import com.example.lab4.application.cqrs.QueryBus;
-import com.example.lab4.application.queries.customers.FindCustomerByEmailQuery;
+import com.example.lab4.accounts.internal.queries.customers.FindCustomerByEmailQuery;
 import com.example.lab4.Lab4Application;
-import com.example.lab4.domain.entities.User;
-import com.example.lab4.domain.enums.Role;
-import com.example.lab4.application.interfaces.UserRepository;
+import com.example.lab4.accounts.model.User;
+import com.example.lab4.accounts.model.Role;
+import com.example.lab4.accounts.internal.ports.UserRepository;
 
 import org.openjdk.jmh.annotations.Benchmark;
 import org.openjdk.jmh.annotations.BenchmarkMode;

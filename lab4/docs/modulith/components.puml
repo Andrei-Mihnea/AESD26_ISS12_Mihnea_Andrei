@@ -1,0 +1,33 @@
+@startuml
+title <size:24>Lab4Application</size>
+
+set separator none
+top to bottom direction
+
+<style>
+  root {
+    BackgroundColor: #ffffff
+    FontColor: #444444
+  }
+</style>
+
+!include <C4/C4>
+!include <C4/C4_Context>
+!include <C4/C4_Component>
+
+System_Boundary("Lab4Application_boundary", "Lab4Application", $tags="") {
+  Container_Boundary("Lab4Application.Lab4Application_boundary", "Lab4Application", $tags="") {
+    Component(Lab4Application.Lab4Application.Accounts, "Accounts", $techn="Module", $descr="", $tags="", $link="")
+    Component(Lab4Application.Lab4Application.Routing, "Routing", $techn="Module", $descr="", $tags="", $link="")
+    Component(Lab4Application.Lab4Application.Optimization, "Optimization", $techn="Module", $descr="", $tags="", $link="")
+  }
+
+}
+
+Rel(Lab4Application.Lab4Application.Optimization, Lab4Application.Lab4Application.Routing, "uses", $techn="", $tags="", $link="")
+Rel(Lab4Application.Lab4Application.Routing, Lab4Application.Lab4Application.Accounts, "uses", $techn="", $tags="", $link="")
+Rel(Lab4Application.Lab4Application.Optimization, Lab4Application.Lab4Application.Routing, "listens to", $techn="", $tags="", $link="")
+
+SHOW_LEGEND(true)
+hide stereotypes
+@enduml

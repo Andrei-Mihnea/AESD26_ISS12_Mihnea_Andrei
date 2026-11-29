@@ -1,6 +1,6 @@
 package com.example.lab4.application.dto;
 
-import com.example.lab4.domain.entities.Delivery;
+import com.example.lab4.routing.internal.domain.Delivery;
 import java.time.OffsetDateTime;
 
 public record DeliveryResponse(Long id, Long customerId, Integer quantity, String notes, OffsetDateTime timestamp) {

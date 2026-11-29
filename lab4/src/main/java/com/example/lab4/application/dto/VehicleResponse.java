@@ -1,6 +1,6 @@
 package com.example.lab4.application.dto;
 
-import com.example.lab4.domain.entities.Vehicle;
+import com.example.lab4.routing.internal.domain.Vehicle;
 
 public record VehicleResponse(Long id, String name, Integer capacity, boolean available) {
     public static VehicleResponse from(Vehicle vehicle) {

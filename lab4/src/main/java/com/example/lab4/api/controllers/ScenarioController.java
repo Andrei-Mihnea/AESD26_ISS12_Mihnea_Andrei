@@ -1,12 +1,12 @@
 package com.example.lab4.api.controllers;
 
-import com.example.lab4.application.commands.scenarios.CreateScenarioCommand;
-import com.example.lab4.application.commands.scenarios.DeleteScenarioCommand;
-import com.example.lab4.application.commands.scenarios.UpdateScenarioCommand;
+import com.example.lab4.routing.internal.commands.scenarios.CreateScenarioCommand;
+import com.example.lab4.routing.internal.commands.scenarios.DeleteScenarioCommand;
+import com.example.lab4.routing.internal.commands.scenarios.UpdateScenarioCommand;
 import com.example.lab4.application.cqrs.CommandBus;
 import com.example.lab4.application.cqrs.QueryBus;
-import com.example.lab4.application.queries.scenarios.GetScenarioByIdQuery;
-import com.example.lab4.application.queries.scenarios.GetScenariosQuery;
+import com.example.lab4.routing.internal.queries.scenarios.GetScenarioByIdQuery;
+import com.example.lab4.routing.internal.queries.scenarios.GetScenariosQuery;
 import com.example.lab4.application.dto.ScenarioRequest;
 import com.example.lab4.application.dto.ScenarioResponse;
 

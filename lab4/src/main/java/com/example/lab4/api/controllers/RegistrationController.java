@@ -1,6 +1,6 @@
 package com.example.lab4.api.controllers;
 
-import com.example.lab4.application.commands.authentication.RegisterUserCommand;
+import com.example.lab4.accounts.internal.commands.authentication.RegisterUserCommand;
 import com.example.lab4.application.cqrs.CommandBus;
 import com.example.lab4.application.dto.RegistrationRequest;
 import com.example.lab4.application.dto.RegistrationResponse;
