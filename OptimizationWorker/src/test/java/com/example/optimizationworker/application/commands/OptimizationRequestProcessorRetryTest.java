@@ -1,5 +1,6 @@
 package com.example.optimizationworker.application.commands;
 
+import com.example.optimizationworker.application.interfaces.DistanceEstimator;
 import com.example.vros.messaging.OptimizationRequest;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -12,6 +13,8 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+
+import static org.mockito.Mockito.mock;
 
 class OptimizationRequestProcessorRetryTest {
     private final ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
@@ -63,7 +66,7 @@ class OptimizationRequestProcessorRetryTest {
         private int calls;
 
         private StubHandler(int failuresBeforeSuccess, boolean invalid) {
-            super(ack -> {}, new GreedyVrpSolver());
+            super(ack -> {}, new GreedyVrpSolver(mock(DistanceEstimator.class)));
             this.failuresBeforeSuccess = failuresBeforeSuccess;
             this.invalid = invalid;
         }

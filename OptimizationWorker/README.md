@@ -15,7 +15,7 @@ com.example.optimizationworker/
   infrastructure/configuration/  RabbitMQ topology and JSON converter
 ```
 
-The Rabbit listener returns a future and dispatches optimization with `@Async` to a fixed-size `ThreadPoolTaskExecutor`. Listener concurrency matches the pool size, and QoS prefetch bounds unacknowledged work; additional jobs remain queued at RabbitMQ while those slots are busy. The solver assigns each vehicle the nearest unassigned delivery that fits its remaining capacity and estimates round-trip distance using Haversine distance. This deterministic heuristic does not guarantee a globally shortest solution. Integration JSON records remain under `com.example.vros.messaging` in both projects so they share the same broker contract.
+The Rabbit listener returns a future and dispatches optimization with `@Async` to a fixed-size `ThreadPoolTaskExecutor`. Listener concurrency matches the pool size, and QoS prefetch bounds unacknowledged work; additional jobs remain queued at RabbitMQ while those slots are busy. The solver assigns each vehicle the nearest unassigned delivery that fits its remaining capacity. It asks DistanceService for candidate distances and the total distance of each completed tour. Integration JSON records remain under `com.example.vros.messaging` in both projects so they share the same broker contract.
 
 ## Run
 
@@ -38,9 +38,66 @@ Run the worker in another terminal from `OptimizationWorker`:
 ./mvnw spring-boot:run
 ```
 
-The worker has no HTTP server or database dependency. It connects directly to RabbitMQ. Both projects use `localhost:5672`, username `vros`, password `vros-password` for the local broker. Override with `RABBITMQ_HOST`, `RABBITMQ_PORT`, `RABBITMQ_USERNAME`, and `RABBITMQ_PASSWORD`.
+The worker listens on port `8082` and uses RabbitMQ for optimization requests and results. The API and worker use `localhost:5672`, username `vros`, password `vros-password` for the local broker. Override with `RABBITMQ_HOST`, `RABBITMQ_PORT`, `RABBITMQ_USERNAME`, and `RABBITMQ_PASSWORD`.
 
 RabbitMQ management: http://localhost:15672 (same broker credentials).
+
+## DistanceService REST API
+
+Run `./mvnw spring-boot:run` from `DistanceService` in a separate terminal. It listens on port `8083` and builds its own executable JAR with `./mvnw package`. It owns the validation and Haversine calculations for distance estimation. Both estimates use only the supplied coordinates, so the service needs no database, broker, or VROS credentials. Set `DISTANCE_SERVICE_URL` on the worker if the service runs at a different address.
+
+| Method and path | Input | Result |
+|---|---|---|
+| `GET /api/distance` | `fromLat`, `fromLon`, `toLat`, `toLon` query parameters | `{"distanceKm":111.19508}` for one degree of longitude on the equator |
+| `POST /api/distance/round-trip` | JSON with a `depot` coordinate and an ordered `stops` list | Total estimated kilometers from the depot through each stop and back to the depot |
+
+Coordinates use decimal degrees. Each JSON coordinate has `latitude` and `longitude` fields. Missing or out-of-range coordinates and empty stop lists return HTTP 400. The round-trip POST computes a value without changing state, so both calls are safe to retry.
+
+```json
+{
+  "depot": {"latitude": 0, "longitude": 0},
+  "stops": [{"latitude": 0, "longitude": 1}, {"latitude": 0, "longitude": 2}]
+}
+```
+
+## Worker resilience
+
+The worker applies retry around the entire attempt. Each attempt acquires a semaphore slot, checks the circuit breaker, acquires a rate permit, and makes the HTTP call. The HTTP client has separate connect and read timeouts. One failed transient attempt releases its slot before the retry delay. Transport errors and HTTP 408, 500, 502, 503, and 504 can be retried. Permanent response errors and invalid response payloads surface as HTTP 503 on the demo endpoint.
+
+After transient retries are exhausted, or when the circuit, bulkhead, or rate limiter rejects a call, the worker estimates the distance locally using a spherical approximation and records the fallback reason. Local rejections skip retries and are excluded from the breaker failure rate. The worker can still produce routes during short outages.
+
+Worker settings live under `optimization.worker.distance-resilience` in `application.properties`. Override any value using Spring Boot command-line properties.
+
+| Setting | Default | Reason |
+|---|---|---|
+| `connect-timeout`, `read-timeout` | 250 ms, 500 ms | The distance calculation is fast, so a stalled local service should release the worker quickly. |
+| `retry-attempts`, `retry-delay` | 2 total, 100 ms apart | One extra attempt can recover a transient error with a small delay and bounded extra traffic. |
+| `circuit-window-size`, `circuit-failure-rate` | 6 actual attempts, 50% | A few observations let the breaker react quickly without opening on one failure. |
+| `circuit-open-duration`, `circuit-half-open-calls` | 5 s, 2 probes | Pause traffic briefly and verify recovery with two calls. The first request after the pause starts probing. |
+| `bulkhead-max-concurrent-calls` | 4 | Matches the default worker job pool. Excess callers immediately use the fallback. |
+| `rate-limit`, `rate-limit-period` | 200 attempts per second | Bounds bursts from candidate comparisons and counts retries against the same budget. |
+| `enabled` | `true` | Set `false` for direct-call baseline comparisons. The baseline keeps the same transport timeouts. |
+
+### Demonstration and measurements
+
+1. With both apps running, open [the worker distance endpoint](http://localhost:8082/api/distance?fromLat=0&fromLon=0&toLat=0&toLon=1). It returns about 111.195 km.
+2. Stop only DistanceService and repeat the request three times. The worker still returns 200, and the fallback count rises. Six failed attempts open the circuit. Send another request within the open period and verify that the HTTP error count stays at six using `vros.distance.remote.calls?tag=outcome:error`.
+3. Restart DistanceService. After the five-second open period, send one worker request and check for `half_open`. Send a second successful request and check for `closed`.
+4. Run `./mvnw -Dtest=RestDistanceEstimatorTest test` from the worker to reproduce a temporary 503, a blocked HTTP response, a stopped service, the circuit transitions, a concurrent burst, and rate-limit overflow using a controllable local HTTP server.
+
+Actuator exposes [the metric list](http://localhost:8082/actuator/metrics). Read individual metrics at `/actuator/metrics/{metric}`. The Resilience4j instance is named `distanceService`.
+
+- `resilience4j.retry.calls` and `resilience4j.circuitbreaker.state` show retry outcomes and circuit state. For example, append `?tag=state:open` to the state metric.
+- `resilience4j.bulkhead.available.concurrent.calls` and `resilience4j.ratelimiter.available.permissions` show remaining capacity.
+- `vros.distance.remote.calls` counts and times actual HTTP attempts by `outcome`. `vros.distance.fallbacks` counts local estimates by `reason`.
+
+| Experiment | Direct baseline | Resilience enabled |
+|---|---|---|
+| Service stopped | One failed attempt and HTTP 503 | Two failed attempts and a local estimate while the circuit permits requests |
+| Two simultaneous requests with one bulkhead slot | Both requests reach the slow server | One remote call and one immediate fallback. Actuator health still responds while the first call is blocked. |
+| Five requests with a one-slot bulkhead and two permits per 30 s | Five remote calls and two concurrent at peak | Two remote calls and one concurrent at peak. Actuator counted one bulkhead fallback and two rate-limit fallbacks. |
+
+To run the HTTP baseline, start the worker with `./mvnw spring-boot:run -Dspring-boot.run.arguments=--optimization.worker.distance-resilience.enabled=false`.
 
 ## Test through Swagger
 

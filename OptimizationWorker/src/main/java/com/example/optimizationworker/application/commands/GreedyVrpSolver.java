@@ -1,5 +1,7 @@
 package com.example.optimizationworker.application.commands;
 
+import com.example.optimizationworker.application.interfaces.DistanceEstimator;
+import com.example.optimizationworker.application.interfaces.DistanceEstimator.Coordinate;
 import com.example.optimizationworker.domain.entities.OptimizationJob;
 import com.example.vros.messaging.OptimizationAcknowledgment.VehicleRoute;
 import org.springframework.stereotype.Component;
@@ -15,7 +17,11 @@ import java.util.function.BiConsumer;
 /** Builds capacity-constrained tours by repeatedly visiting the nearest feasible unassigned delivery. */
 @Component
 public class GreedyVrpSolver {
-    private static final double EARTH_RADIUS_KM = 6_371.0088;
+    private final DistanceEstimator distances;
+
+    public GreedyVrpSolver(DistanceEstimator distances) {
+        this.distances = distances;
+    }
 
     public Optional<List<VehicleRoute>> solve(OptimizationJob job) {
         return solve(job, (completed, total) -> {});
@@ -46,31 +52,34 @@ public class GreedyVrpSolver {
             Coordinate current = depot;
             int remainingCapacity = vehicle.capacity();
             int totalDemand = 0;
-            double distanceKm = 0;
             List<Long> stops = new ArrayList<>();
+            List<Coordinate> stopLocations = new ArrayList<>();
 
             while (true) {
-                Coordinate from = current;
-                int availableCapacity = remainingCapacity;
-                DeliveryPoint next = unassigned.stream()
-                        .filter(point -> point.delivery().demand() <= availableCapacity)
-                        .min(Comparator.comparingDouble((DeliveryPoint point) -> distanceKm(from, point.location()))
-                                .thenComparing(point -> point.delivery().id()))
-                        .orElse(null);
+                DeliveryPoint next = null;
+                double nextDistance = Double.POSITIVE_INFINITY;
+                for (DeliveryPoint candidate : unassigned) {
+                    if (candidate.delivery().demand() > remainingCapacity) continue;
+                    double distance = distances.estimate(current, candidate.location());
+                    if (next == null || distance < nextDistance || (distance == nextDistance
+                            && candidate.delivery().id().compareTo(next.delivery().id()) < 0)) {
+                        next = candidate;
+                        nextDistance = distance;
+                    }
+                }
                 if (next == null) break;
 
-                distanceKm += distanceKm(current, next.location());
                 current = next.location();
                 remainingCapacity -= next.delivery().demand();
                 totalDemand += next.delivery().demand();
                 stops.add(next.delivery().id());
+                stopLocations.add(current);
                 unassigned.remove(next);
                 progress.accept(deliveries.size() - unassigned.size(), deliveries.size());
             }
 
             if (!stops.isEmpty()) {
-                // Each vehicle returns to its own depot after its final delivery.
-                distanceKm += distanceKm(current, depot);
+                double distanceKm = distances.estimateRoundTrip(depot, stopLocations);
                 routes.add(new VehicleRoute(vehicle.id(), stops, totalDemand, round(distanceKm)));
             }
         }
@@ -99,30 +108,14 @@ public class GreedyVrpSolver {
         String[] components = value.trim().split(",", -1);
         if (components.length != 2) throw new IllegalArgumentException("Coordinates must use 'latitude,longitude' format");
         try {
-            double latitude = Double.parseDouble(components[0].trim());
-            double longitude = Double.parseDouble(components[1].trim());
-            if (!Double.isFinite(latitude) || !Double.isFinite(longitude)
-                    || latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
-                throw new IllegalArgumentException("Coordinates are out of range");
-            }
-            return new Coordinate(latitude, longitude);
+            return new Coordinate(Double.parseDouble(components[0].trim()),
+                    Double.parseDouble(components[1].trim()));
         } catch (NumberFormatException exception) {
             throw new IllegalArgumentException("Coordinates must be numeric", exception);
         }
     }
 
-    private static double distanceKm(Coordinate first, Coordinate second) {
-        double lat1 = Math.toRadians(first.latitude());
-        double lat2 = Math.toRadians(second.latitude());
-        double deltaLat = lat2 - lat1;
-        double deltaLon = Math.toRadians(second.longitude() - first.longitude());
-        double haversine = Math.pow(Math.sin(deltaLat / 2), 2)
-                + Math.cos(lat1) * Math.cos(lat2) * Math.pow(Math.sin(deltaLon / 2), 2);
-        return EARTH_RADIUS_KM * 2 * Math.atan2(Math.sqrt(haversine), Math.sqrt(1 - haversine));
-    }
-
     private static double round(double value) { return Math.round(value * 100.0) / 100.0; }
 
-    private record Coordinate(double latitude, double longitude) {}
     private record DeliveryPoint(OptimizationJob.Delivery delivery, Coordinate location) {}
 }

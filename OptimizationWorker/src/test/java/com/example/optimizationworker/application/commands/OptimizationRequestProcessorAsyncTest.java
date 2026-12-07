@@ -1,5 +1,6 @@
 package com.example.optimizationworker.application.commands;
 
+import com.example.optimizationworker.application.interfaces.DistanceEstimator;
 import com.example.vros.messaging.OptimizationRequest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
@@ -19,6 +20,8 @@ import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import static org.mockito.Mockito.mock;
 
 class OptimizationRequestProcessorAsyncTest {
     @Test
@@ -58,7 +61,7 @@ class OptimizationRequestProcessorAsyncTest {
             return new OptimizationWorkerMetrics(executor);
         }
         @Bean AcceptOptimizationRequestCommandHandler handler(CountDownLatch startedLatch, CountDownLatch releaseLatch) {
-            return new AcceptOptimizationRequestCommandHandler(ack -> {}, new GreedyVrpSolver()) {
+            return new AcceptOptimizationRequestCommandHandler(ack -> {}, new GreedyVrpSolver(mock(DistanceEstimator.class))) {
                 @Override public void handle(AcceptOptimizationRequestCommand command) {
                     startedLatch.countDown();
                     try { releaseLatch.await(); }
